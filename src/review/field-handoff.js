@@ -36,7 +36,10 @@ export function handoffOverview(project,docs,tools) {
   return {
     title:project.plan.title,revision:project.revision,period:project.plan.period,
     days:programDates(project.plan.period).length,workCount:dose.length,lines:project.plan.lamps.length,
-    works:remaining.map(r=>({ id:r.id,label:r.label,total:r.total,prior:r.prior,limit:r.limit,remaining:r.remaining })),
+    works:remaining.map(r=>({ id:r.id,label:r.label,prior:r.prior,limit:r.limit,total:r.total,
+      measured:r.measured,estimated:r.estimated,remaining:r.remaining,
+      daily:r.daily.map(day=>({ date:day.date,measured:day.measured,estimated:day.estimated,
+        dose:day.dose,measuredMinutes:day.measuredMinutes })) })),
     lighting:origins(project.plan,dose),rooms,
   };
 }
@@ -52,7 +55,7 @@ export function overviewCsv(view) {
     view.title,view.revision,view.period.start,view.period.end,
   ],[],['工单','工单版本','使用计划版本','状态','待处理数','上次保存']];
   for(const item of view.rooms)rows.push([item.title,item.version,item.sourceRevision,item.status,item.findings,item.updated]);
-  rows.push([],['展品编号','展品名称','既往用量 lx·h','总额度 lx·h','当前累计 lx·h','剩余额度 lx·h']);
-  for(const work of view.works)rows.push([work.id,work.label,work.prior,work.limit,work.total,work.remaining]);
+  rows.push([],['展品编号','展品名称','既往额度 lx·h','实测累计 lx·h','估算累计 lx·h','总额度 lx·h','当前累计 lx·h','剩余额度 lx·h']);
+  for(const work of view.works)rows.push([work.id,work.label,work.prior,work.measured,work.estimated,work.limit,work.total,work.remaining]);
   return '\ufeff'+rows.map(row=>row.map(escapeCsv).join(',')).join('\r\n')+'\r\n';
 }

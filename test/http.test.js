@@ -68,3 +68,31 @@ test('HTTP preview applies a draft without saving, then checked save survives re
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('readings preview, save and reload while overlapping writes are rejected', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lightdose-readings-'));
+  const file = join(dir, 'project.json');
+  let service;
+  try {
+    service = await start(file);
+    const original = (await service.api('project')).data;
+    const draft = structuredClone(original);
+    draft.plan.readings = [{ id: 'spot', work: 'paper', date: '2026-12-07', start: 720, end: 780, lux: 10 }];
+    const preview = await service.api('preview', 'POST', { ...draft, date: '2026-12-07', minute: 720 });
+    const paper = preview.data.rows.find(row => row.id === 'paper');
+    assert.ok(Math.abs(paper.current.daily[0].measured - 10) < 1e-8);
+    assert.equal(paper.current.daily[0].measuredMinutes, 60);
+    assert.ok(paper.current.daily[0].estimated < paper.current.daily[1].estimated);
+    assert.equal((await service.api('project', 'PUT', draft)).code, 200);
+
+    const reloaded = (await service.api('project')).data;
+    assert.deepEqual(reloaded.plan.readings, draft.plan.readings);
+    const overlap = structuredClone(reloaded);
+    overlap.plan.readings.push({ id: 'clash', work: 'paper', date: '2026-12-07', start: 750, end: 800, lux: 5 });
+    assert.equal((await service.api('project', 'PUT', overlap)).code, 400);
+    assert.deepEqual((await service.api('project')).data, reloaded);
+  } finally {
+    if (service) await service.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

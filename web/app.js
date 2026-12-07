@@ -102,6 +102,7 @@ function renderObject() {
     (group, id) => change(plan => {
       plan[group] = plan[group].filter(entry => entry.id !== id);
       if (group === 'lamps') plan.rules = plan.rules.filter(rule => rule.target !== id);
+      if (group === 'works') plan.readings = plan.readings.filter(record => record.work !== id);
       selected = firstObject(plan);
     }));
 }
@@ -117,6 +118,25 @@ function renderDraft() {
     rule => change(plan => { plan.rules[plan.rules.findIndex(entry => entry.id === rule.id)] = rule; }),
     id => change(plan => { plan.rules = plan.rules.filter(rule => rule.id !== id); }));
 }
+
+function readingId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+}
+
+const readingActions = {
+  add: (work, record) => change(plan => {
+    plan.readings = [...(plan.readings ?? []), { id: readingId(), work, ...record }];
+  }),
+  replace: (work, id, fields) => change(plan => {
+    const index = plan.readings.findIndex(record => record.id === id);
+    if (index < 0) return false;
+    plan.readings[index] = { ...plan.readings[index], ...fields };
+  }),
+  remove: (work, id) => change(plan => {
+    plan.readings = plan.readings.filter(record => record.id !== id);
+  })
+};
 
 function enqueue() {
   clearTimeout(timer);
@@ -146,7 +166,7 @@ function enqueue() {
       doseRows = result.rows;
       valid = true;
       draw(draft, doseRows, selected);
-      showReport(report, riskSummary, draft, doseRows);
+      showReport(report, riskSummary, draft, doseRows, readingActions);
       setStatus(dirty ? '草稿已试算，尚未保存。' : '已按保存版核对。');
     } catch (error) {
       if (sequence !== generation) return;

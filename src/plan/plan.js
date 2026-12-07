@@ -1,4 +1,5 @@
 import { AMBIENT, normalizeRules, programDates } from '../calendar/week.js';
+import { normalizeReadings } from './readings.js';
 
 function number(value, low, high, name) {
   if (!Number.isFinite(value) || value < low || value > high) {
@@ -57,12 +58,15 @@ export function normalizePlan(plan) {
     return { a, b, transmission: number(item.transmission, 0, 1, '透射率') };
   });
   const targets = new Set([AMBIENT, ...lamps.map(item => item.id)]);
+  const worksIndex = new Map(works.map(item => [item.id, item]));
+  const period = { start: plan.period.start, end: plan.period.end };
   return {
     title: label(plan.title, '计划名'),
     room: { width, height },
-    period: { start: plan.period.start, end: plan.period.end },
+    period,
     ambient: number(plan.ambient, 0, 10000, '环境光满亮照度'),
     lamps, works, screens,
-    rules: normalizeRules(plan.rules, targets)
+    rules: normalizeRules(plan.rules, targets),
+    readings: normalizeReadings(plan.readings, worksIndex, period)
   };
 }

@@ -6,6 +6,7 @@ export async function handoffBoard(root,context) {
   const view=el('div');
   const shape=el('div');
   const amount=el('div');
+  const settled=el('div');
   const mode=select([['all','全部工单'],['work','未完成复核']]);
   const works=select([['all','全部展品'],['over','限额已超'],['near','剩余不足一成']]);
   const prompt=el('p','总览使用服务器当前保存的展期版本。');
@@ -21,9 +22,14 @@ export async function handoffBoard(root,context) {
   function workRows() {
     const subset=source.works.filter(row=>works.value==='all'||
       (works.value==='over'?row.remaining < -1e-7:row.remaining>=0&&row.remaining<=row.limit*.1));
-    shape.replaceChildren(table(['展品','既往用量 lx·h','累计 lx·h','额度 lx·h','剩余 lx·h'],subset.map(row=>[
-      row.label,fix(row.prior),fix(row.total),fix(row.limit),fix(row.remaining),
+    shape.replaceChildren(table(['展品','既往额度 lx·h','实测 lx·h','估算 lx·h','累计 lx·h','额度 lx·h','剩余 lx·h'],subset.map(row=>[
+      row.label,fix(row.prior),fix(row.measured),fix(row.estimated),fix(row.total),fix(row.limit),fix(row.remaining),
     ])));
+    const chosen=source.works.filter(row=>works.value==='all'||
+      (works.value==='over'?row.remaining < -1e-7:row.remaining>=0&&row.remaining<=row.limit*.1))[0]??source.works[0];
+    settled.replaceChildren(chosen?table(['日期','实测 lx·h','其中实测分钟','估算 lx·h','当天合计 lx·h'],
+      chosen.daily.map(day=>[day.date,fix(day.measured),day.measuredMinutes?day.measuredMinutes+' 分':'—',
+        fix(day.estimated),fix(day.dose)])+[]):el('p','暂无展品。'));
   }
   function documentRows() {
     const needed=source.rooms.filter(row=>mode.value==='all'||row.status!=='已核算'||(row.findings??0)>0);
@@ -41,7 +47,8 @@ export async function handoffBoard(root,context) {
   const workLabel=el('label','筛选展品');
   workLabel.append(works);
   root.replaceChildren(card(source.title+' · 现场交接',overview,prompt,group(print)),
-    card('工单准备度',group(label),view),card('保存版展品额度',group(workLabel),shape),card('光源贡献总表',amount));
+    card('工单准备度',group(label),view),card('保存版展品额度',group(workLabel),shape),
+    card('保存版逐日对账',settled),card('光源贡献总表',amount));
   mode.addEventListener('change',documentRows);
   works.addEventListener('change',workRows);
   workRows();
